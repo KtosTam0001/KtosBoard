@@ -1,0 +1,64 @@
+# blocklist.txt – domeny reklamowe i śledzące blokowane we wbudowanej przeglądarce myinstants.
+# Jedna domena w linii. Blokowane są też wszystkie jej subdomeny
+# (np. "doubleclick.net" blokuje też "securepubads.g.doubleclick.net").
+# Linie zaczynające się od # to komentarze. Po zmianie uruchom aplikację ponownie.
+
+# --- Google: reklamy i statystyki ---
+doubleclick.net
+googlesyndication.com
+googletagservices.com
+googletagmanager.com
+google-analytics.com
+googleadservices.com
+adservice.google.com
+fundingchoicesmessages.google.com
+2mdn.net
+
+# --- Sieci reklamowe i aukcje reklam (prebid) ---
+amazon-adsystem.com
+confiant-integrations.net
+fuseplatform.net
+rapidedge.io
+fastclick.net
+adnxs.com
+rubiconproject.com
+pubmatic.com
+openx.net
+casalemedia.com
+criteo.com
+criteo.net
+adsrvr.org
+3lift.com
+sharethrough.com
+smartadserver.com
+teads.tv
+yieldmo.com
+media.net
+bidswitch.net
+taboola.com
+outbrain.com
+33across.com
+sonobi.com
+gumgum.com
+onetag-sys.com
+seedtag.com
+primis.tech
+
+# --- „Odzyskiwanie reklam”: ładuje reklamy przez własne serwery, żeby ominąć blokery ---
+# Ta usługa zmienia domeny – jeśli reklamy wrócą, w podglądzie sieci szukaj adresów
+# w stylu „0.stg.cośtam.com” i dopisz tu główną domenę.
+html-load.cc
+html-load.com
+rainviolet.com
+
+# --- Śledzenie i identyfikatory użytkownika ---
+id5-sync.com
+liadm.com
+rlcdn.com
+crwdcntrl.net
+quantserve.com
+scorecardresearch.com
+privacymanager.io
+cloudflareinsights.com
+hotjar.com
+facebook.net

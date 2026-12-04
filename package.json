@@ -1,0 +1,56 @@
+{
+  "name": "ktosboard",
+  "productName": "KtosBoard",
+  "version": "0.2.0",
+  "description": "KtosBoard – soundboard z globalnymi skrótami, do użytku prywatnego",
+  "author": "KtosBoard",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node tools/make-icon.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  },
+  "build": {
+    "appId": "com.ktosboard.app",
+    "productName": "KtosBoard",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "KtosBoard-Setup-${version}.${ext}",
+      "shortcutName": "KtosBoard",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "KtosTam0001",
+        "repo": "KtosBoard"
+      }
+    ]
+  }
+}

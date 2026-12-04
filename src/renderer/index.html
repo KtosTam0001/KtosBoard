@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <!-- Zasady bezpieczeństwa: skrypty i style tylko z naszych plików,
+       dźwięki z naszych plików albo z blob: (dźwięk testowy) -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob: ktos-sound:; img-src 'self' data:">
+  <title>KtosBoard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ===== Górny pasek: logo, zakładki, status wyjść ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="../../assets/icon.png" alt="" class="brand-icon">
+      <span>KtosBoard</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab" data-view="library"><span class="tab-icon">♫</span> Biblioteka</button>
+      <button class="tab" data-view="myinstants"><span class="tab-icon">⊕</span> Myinstants</button>
+      <button class="tab" data-view="settings"><span class="tab-icon">⚙</span> Ustawienia</button>
+    </nav>
+    <!-- Kliknięcie statusu przenosi do Ustawień -->
+    <button id="output-status" class="output-status" title="Wyjścia dźwięku – kliknij, żeby zmienić">
+      <span class="status-pill"><span id="status-me-dot" class="dot"></span>Ja: <b id="status-me">…</b></span>
+      <span class="status-pill"><span id="status-discord-dot" class="dot"></span>Discord: <b id="status-discord">…</b></span>
+    </button>
+  </header>
+
+  <main>
+    <!-- ===== Widok: Biblioteka ===== -->
+    <section id="view-library" class="view library-view">
+      <div class="toolbar">
+        <div class="search">
+          <span class="search-icon">⌕</span>
+          <input id="search" type="search" placeholder="Szukaj dźwięku…  (Ctrl+F)" autocomplete="off">
+        </div>
+        <div class="chips">
+          <button class="chip active" data-filter="all">Wszystkie <span id="count-all" class="chip-count">0</span></button>
+          <button class="chip" data-filter="fav">★ Ulubione <span id="count-fav" class="chip-count">0</span></button>
+        </div>
+        <div class="spacer"></div>
+        <button id="add-files" class="btn primary">+ Dodaj pliki</button>
+      </div>
+
+      <!-- Kafelki dźwięków – tworzone w library.js -->
+      <div id="sound-grid" class="grid"></div>
+
+      <!-- Pusta biblioteka -->
+      <div id="library-empty" class="empty-state hidden">
+        <div class="empty-icon">♫</div>
+        <h2>Twoja biblioteka jest pusta</h2>
+        <p>Dodaj własne pliki mp3/wav (albo po prostu przeciągnij je tutaj)<br>
+           lub znajdź coś na myinstants.com.</p>
+        <div class="row center">
+          <button id="empty-add" class="btn primary">+ Dodaj pliki</button>
+          <button id="empty-browse" class="btn">Przeglądaj Myinstants</button>
+        </div>
+      </div>
+
+      <!-- Brak wyników wyszukiwania -->
+      <div id="no-results" class="empty-state small hidden">
+        <p id="no-results-text"></p>
+      </div>
+
+      <!-- Pokazywane podczas przeciągania plików nad oknem -->
+      <div id="drop-overlay" class="drop-overlay hidden">
+        <div>⤓<br>Upuść pliki mp3 / wav, żeby dodać je do biblioteki</div>
+      </div>
+    </section>
+
+    <!-- ===== Widok: Myinstants ===== -->
+    <section id="view-myinstants" class="view browser-view">
+      <div class="browser-nav">
+        <button id="nav-back" class="btn nav-btn" title="Wstecz">◀</button>
+        <button id="nav-forward" class="btn nav-btn" title="Dalej">▶</button>
+        <button id="nav-reload" class="btn nav-btn" title="Odśwież">⟳</button>
+        <button id="nav-home" class="btn nav-btn" title="Strona główna myinstants">⌂</button>
+        <div id="nav-url" class="nav-url"></div>
+      </div>
+
+      <!-- Wskazówka / komunikaty (zastępują toasty, bo strona zakrywa róg okna) -->
+      <div id="browser-message" class="browser-bar info">
+        Wejdź na stronę dźwięku i kliknij „Download MP3”, żeby dodać go do KtosBoard.
+      </div>
+
+      <!-- Pasek „Dodać…?” -->
+      <div id="offer-bar" class="browser-bar offer hidden">
+        <span>Dodać</span>
+        <input id="offer-name" type="text" maxlength="80" title="Możesz zmienić nazwę przed dodaniem">
+        <span>do KtosBoard?</span>
+        <button id="offer-accept" class="btn primary">Dodaj</button>
+        <button id="offer-reject" class="btn">Pomiń</button>
+      </div>
+
+      <!-- Tu proces główny „wkleja” stronę myinstants (WebContentsView).
+           Gdy strona się nie wczyta, pokazujemy w tym miejscu komunikat. -->
+      <div id="browser-host" class="browser-host">
+        <div id="browser-error" class="browser-error hidden">
+          <p id="browser-error-text"></p>
+          <button id="browser-retry" class="btn primary">Spróbuj ponownie</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Widok: Ustawienia ===== -->
+    <section id="view-settings" class="view settings-view">
+      <div class="card">
+        <h2>Wyjścia dźwięku</h2>
+        <p class="hint">Każdy dźwięk gra na obu wyjściach naraz: jedno słyszysz Ty, drugie trafia do Discorda.</p>
+
+        <div class="field">
+          <label for="output-me">Wyjście dla mnie (słuchawki / głośniki)</label>
+          <div class="row">
+            <select id="output-me"></select>
+            <button id="test-me" class="btn">Testuj</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="output-discord">Wyjście dla Discorda (VB-Cable: „CABLE Input”)</label>
+          <div class="row">
+            <select id="output-discord"></select>
+            <button id="test-discord" class="btn">Testuj</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="test-both" class="btn primary">Testuj oba naraz</button>
+          <button id="refresh-devices" class="btn">Odśwież listę urządzeń</button>
+        </div>
+
+        <div id="output-warning" class="notice warn hidden"></div>
+
+        <!-- Status VB-Cable – wypełniany przez settings.js -->
+        <div id="vbcable-ok" class="notice ok hidden">
+          Wykryto VB-Cable („CABLE Input”). W Discordzie ustaw mikrofon na „CABLE Output”.
+        </div>
+
+        <div id="vbcable-missing" class="notice warn hidden">
+          <h3>Nie wykryto VB-Cable</h3>
+          <p>Bez niego dźwięki usłyszysz tylko Ty. Żeby słyszeli je też znajomi na Discordzie:</p>
+          <ol>
+            <li>
+              Pobierz darmowy sterownik VB-CABLE ze strony
+              <button id="open-vbcable" class="link">vb-audio.com/Cable</button>.
+            </li>
+            <li>Rozpakuj archiwum, kliknij prawym na <b>VBCABLE_Setup_x64.exe</b> → <b>Uruchom jako administrator</b> → <b>Install Driver</b>.</li>
+            <li>Uruchom ponownie komputer, potem kliknij tu „Odśwież listę urządzeń”.</li>
+            <li>W KtosBoard ustaw „Wyjście dla Discorda” na <b>CABLE Input</b>.</li>
+            <li>W Discordzie: <b>Ustawienia → Głos i wideo → Urządzenie wejściowe</b> = <b>CABLE Output</b>.</li>
+            <li>
+              Twój prawdziwy głos też musi trafić do kabla. Najprościej:
+              <b>Panel sterowania dźwięku</b> (Win+R → <code>mmsys.cpl</code>) → karta <b>Nagrywanie</b> →
+              Twój mikrofon → <b>Właściwości</b> → karta <b>Nasłuchiwanie</b> →
+              zaznacz <b>„Słuchaj tego urządzenia”</b> i wybierz <b>CABLE Input</b> → OK.
+              <br><span class="hint">Ta metoda może dodać małe opóźnienie głosu. Jeśli przeszkadza, użyj programu Voicemeeter (też od VB-Audio), który miesza mikrofon i dźwięki dokładniej.</span>
+            </li>
+            <li>Wskazówka: jeśli Discord ucina dźwięki, wyłącz w nim redukcję szumów (Krisp) dla tego mikrofonu.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Odtwarzanie</h2>
+        <label class="switch-row">
+          <input id="overlap" type="checkbox">
+          <span>
+            Pozwól nakładać ten sam dźwięk
+            <span class="hint block">Włączone: każde naciśnięcie gra dźwięk jeszcze raz, na wierzchu poprzedniego.
+            Wyłączone: ponowne naciśnięcie zaczyna dźwięk od początku.</span>
+          </span>
+        </label>
+        <p class="hint">
+          „Odsłuch” (przycisk 🎧 na dolnym pasku) wycisza dźwięki tylko u Ciebie – Discord słyszy je dalej.
+          W oknie aplikacji <b>Esc</b> zatrzymuje wszystko, a <b>Ctrl+F</b> przenosi do wyszukiwarki.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Działanie w tle</h2>
+        <p class="hint">
+          Zamknięcie okna (X) chowa KtosBoard do zasobnika obok zegara – skróty działają dalej.
+          Żeby całkiem wyłączyć aplikację, kliknij prawym ikonę w zasobniku → „Zakończ”.
+        </p>
+        <label class="switch-row">
+          <input id="autostart" type="checkbox">
+          <span>Uruchamiaj KtosBoard razem z Windowsem (od razu w zasobniku)</span>
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>Aktualizacje</h2>
+        <p id="update-status" class="hint">Sprawdzam…</p>
+        <div class="update-progress hidden" id="update-progress"><div id="update-progress-bar"></div></div>
+        <div class="row">
+          <button id="update-check" class="btn">Sprawdź teraz</button>
+          <button id="update-install" class="btn primary hidden">Uruchom ponownie i zainstaluj</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>O aplikacji</h2>
+        <p class="hint">KtosBoard <span id="app-version"></span> – soundboard do prywatnego użytku.</p>
+        <div class="row">
+          <button id="open-data-folder" class="btn">Otwórz folder z danymi</button>
+        </div>
+        <p class="hint">W tym folderze są Twoje dźwięki (<code>sounds</code>) i plik <code>ktosboard-data.json</code>.
+          Zrób jego kopię, zanim zaczniesz w nim grzebać.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Dolny pasek odtwarzania (widoczny na każdej zakładce) ===== -->
+  <footer class="playerbar">
+    <button id="stop-all" class="btn danger" title="Zatrzymaj wszystkie dźwięki (Esc w oknie)">■ Zatrzymaj wszystko</button>
+    <span id="stop-all-shortcut-slot"></span>
+    <div class="now-playing" id="now-playing">Nic nie gra</div>
+    <button id="monitor-toggle" class="btn toggle" title="Odsłuch: czy dźwięki grają też u Ciebie">🎧 Odsłuch</button>
+    <label class="volume-label" for="global-volume" title="Głośność wszystkich dźwięków">
+      🔊
+      <input id="global-volume" type="range" min="0" max="100" step="1">
+      <span id="global-volume-value">80%</span>
+    </label>
+  </footer>
+
+  <!-- Krótkie komunikaty w rogu ekranu (toast) -->
+  <div id="toasts"></div>
+
+  <!-- Kolejność ma znaczenie: najpierw silnik audio, potem widoki, na końcu start aplikacji -->
+  <script src="audio.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="settings.js"></script>
+  <script src="library.js"></script>
+  <script src="myinstants.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
