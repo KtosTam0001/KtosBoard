@@ -8,9 +8,10 @@
 //     (albo od razu, gdy klikniesz „Uruchom ponownie i zainstaluj”).
 // Biblioteka dźwięków leży w %APPDATA%\KtosBoard, więc aktualizacja jej nie rusza.
 
+const fs = require('fs');
+const path = require('path');
 const { app } = require('electron');
 const { autoUpdater } = require('electron-updater');
-const pkg = require('../../package.json');
 
 const CHECK_EVERY = 6 * 60 * 60 * 1000;   // co 6 godzin
 
@@ -23,10 +24,18 @@ function setState(newState) {
   send(state);
 }
 
-// Czy w package.json wpisano prawdziwy login GitHuba (a nie przykładowy)
+// Czy przy budowaniu wpisano prawdziwy login GitHuba (a nie przykładowy).
+// Uwaga: NIE czytamy tego z package.json – electron-builder usuwa z niego sekcję "build"
+// w spakowanej aplikacji. Zamiast tego czytamy plik app-update.yml, który electron-builder
+// tworzy obok aplikacji (resources\app-update.yml) i z którego korzysta electron-updater.
 function isConfigured() {
-  const publish = (pkg.build && pkg.build.publish && pkg.build.publish[0]) || {};
-  return publish.owner && publish.owner !== 'TWOJ-LOGIN-GITHUB';
+  try {
+    const yml = fs.readFileSync(path.join(process.resourcesPath, 'app-update.yml'), 'utf8');
+    const owner = (yml.match(/^owner:\s*(.+)$/m) || [])[1];
+    return !!owner && owner.trim() !== 'TWOJ-LOGIN-GITHUB';
+  } catch {
+    return false;   // brak pliku = aplikacja zbudowana bez konfiguracji aktualizacji
+  }
 }
 
 async function check() {
