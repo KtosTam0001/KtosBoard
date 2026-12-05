@@ -1,4 +1,3 @@
 node_modules/
 dist/
-# Instrukcja wydawania - tylko lokalnie, nie na GitHubie
 WYDAWANIE.md
