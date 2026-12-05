@@ -23,6 +23,7 @@ const DEFAULT_DATA = {
     micInputLabel: '',         // nazwa mikrofonu (zapasowo, gdyby id się zmieniło)
     micVolume: 1,              // głośność mikrofonu 0..2 (1 = bez zmian)
     vbcableSkip: false,        // „Pomiń” w oknie instalacji VB-Cable – nie pytaj przy starcie
+    vbcableAwaitingRestart: false, // VB-Cable zainstalowany, ale Windows zobaczy go po restarcie
     stopAllShortcut: '',       // Etap 4
     autostart: false,          // uruchamianie z Windowsem
     trayHintShown: false       // czy pokazano już dymek „działa w tle”

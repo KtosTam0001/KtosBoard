@@ -36,7 +36,8 @@ let mainWindow = null;
 
 // Adresy, które wolno otworzyć w zwykłej przeglądarce systemowej (np. instrukcja VB-Cable).
 // Celowo krótka lista – interfejs nie może otwierać dowolnych linków.
-const ALLOWED_EXTERNAL = ['https://vb-audio.com/Cable/'];
+// ms-settings:sound = Ustawienia Windows → System → Dźwięk
+const ALLOWED_EXTERNAL = ['https://vb-audio.com/Cable/', 'ms-settings:sound'];
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({

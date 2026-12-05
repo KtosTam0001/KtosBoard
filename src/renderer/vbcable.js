@@ -15,6 +15,7 @@ const VbCableSetup = {
     this.el.install.addEventListener('click', () => this.install());
     this.el.skip.addEventListener('click', () => this.skip());
     document.getElementById('vbcable-install-settings').addEventListener('click', () => this.show());
+    this.initCheck();
 
     const steps = {
       download: (p) => `Pobieram VB-Cable z vb-audio.com… ${p.percent || 0}%`,
@@ -28,9 +29,43 @@ const VbCableSetup = {
     });
   },
 
-  // Przy starcie: pokaż okno tylko, gdy kabla nie ma i nikt nie kliknął „Pomiń”
-  showAtStartIfNeeded() {
-    if (!Settings.hasCable && !Settings.settings.vbcableSkip) this.show();
+  // Przy starcie:
+  //  – kabel zainstalowany przed restartem i teraz widoczny → okno „Zrobiłeś/aś to!”
+  //  – kabla nie ma (i nikt nie kliknął „Pomiń”) → okno instalacji
+  async showAtStartIfNeeded() {
+    if (Settings.hasCable && Settings.settings.vbcableAwaitingRestart) {
+      Settings.settings = await window.ktos.updateSettings({ vbcableAwaitingRestart: false });
+      this.showCheck();
+    } else if (!Settings.hasCable && !Settings.settings.vbcableSkip) {
+      this.show();
+    }
+  },
+
+  // ---- Okno „Zrobiłeś/aś to!” – sprawdzenie, czy słychać dźwięki ----
+  // Po instalacji VB-Cable Windows czasem ustawia kabel jako domyślny głośnik.
+  // Wtedy „Wyjście dla mnie” (domyślne) gra do kabla i nic nie słychać.
+  initCheck() {
+    const $ = (id) => document.getElementById(id);
+    const play = () => AudioEngine.play(Settings.testToneUrl, 1, 'me');
+    $('check-play').addEventListener('click', play);
+    $('check-play-again').addEventListener('click', play);
+    $('check-done').addEventListener('click', () => this.hideCheck());
+    $('check-done-2').addEventListener('click', () => this.hideCheck());
+    $('check-no-sound').addEventListener('click', () => {
+      $('check-step-1').classList.add('hidden');
+      $('check-step-2').classList.remove('hidden');
+    });
+    $('check-open-sound').addEventListener('click', () => window.ktos.openExternal('ms-settings:sound'));
+  },
+
+  showCheck() {
+    document.getElementById('check-step-1').classList.remove('hidden');
+    document.getElementById('check-step-2').classList.add('hidden');
+    document.getElementById('vbcable-check-modal').classList.remove('hidden');
+  },
+
+  hideCheck() {
+    document.getElementById('vbcable-check-modal').classList.add('hidden');
   },
 
   show() {
@@ -75,9 +110,13 @@ const VbCableSetup = {
     await new Promise((r) => setTimeout(r, 2000));
     await Settings.loadDevices();
     if (Settings.hasCable) {
-      this.showResult('Gotowe! VB-Cable działa i jest ustawiony jako „Wyjście dla Discorda”. ' +
-        'W Discordzie ustaw: Ustawienia → Głos i wideo → Urządzenie wejściowe = „CABLE Output”.', 'ok');
+      // Kabel widać od razu – od razu sprawdzamy, czy słychać dźwięki
+      this.hide();
+      this.showCheck();
+      return;
     } else {
+      // Zapamiętujemy, żeby po restarcie pokazać okno „Zrobiłeś/aś to!”
+      Settings.settings = await window.ktos.updateSettings({ vbcableAwaitingRestart: true });
       this.showResult('Instalator się zakończył, ale Windows jeszcze nie widzi kabla. ' +
         'Uruchom ponownie komputer – po restarcie KtosBoard sam go wykryje. ' +
         '(Jeśli w oknie VB-Audio nie kliknąłeś „Install Driver”, spróbuj jeszcze raz.)', 'warn');

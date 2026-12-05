@@ -1,7 +1,7 @@
 {
   "name": "ktosboard",
   "productName": "KtosBoard",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "KtosBoard – soundboard z globalnymi skrótami, do użytku prywatnego",
   "author": "KtosBoard",
   "main": "src/main/main.js",

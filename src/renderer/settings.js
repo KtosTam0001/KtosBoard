@@ -1,5 +1,12 @@
 // settings.js – widok „Ustawienia”: wybór wyjść dźwięku i wykrywanie VB-Cable.
 
+// Czy to urządzenie VB-Cable? Starsze wersje sterownika nazywają się „CABLE Input”/„CABLE Output”,
+// a nowsze Windows potrafi nazwać po prostu „Głośniki (VB-Audio Virtual Cable)”
+// albo „CABLE In 16 Ch (...)”. Dlatego sprawdzamy też nazwę sterownika w nawiasie.
+function isCable(label) {
+  return /VB-Audio Virtual Cable|CABLE In|CABLE Out/i.test(label || '');
+}
+
 const Settings = {
   settings: null,      // kopia ustawień z pliku JSON
   outputs: [],         // lista urządzeń wyjściowych z systemu
@@ -93,11 +100,12 @@ const Settings = {
     const meId = this.findDevice(s.outputMeId, s.outputMeLabel) || 'default';
     let discordId = this.findDevice(s.outputDiscordId, s.outputDiscordLabel) || '';
 
-    // VB-Cable: szukamy urządzenia, którego nazwa zawiera „CABLE Input”
-    // Pomijamy wpisy „Default”/„Communications” – to tylko aliasy Windowsa,
-    // które mogą później wskazywać na inne urządzenie.
-    const cable = this.outputs.find((d) => d.label.includes('CABLE Input') &&
+    // VB-Cable: szukamy wejścia kabla (patrz isCable). Pomijamy wpisy „Default”/„Communications”
+    // – to tylko aliasy Windowsa, które mogą później wskazywać na inne urządzenie.
+    // Wolimy zwykły kabel (2 kanały) niż „CABLE In 16 Ch” z nowszych wersji sterownika.
+    const cables = this.outputs.filter((d) => isCable(d.label) &&
       d.deviceId !== 'default' && d.deviceId !== 'communications');
+    const cable = cables.find((d) => !/16 ?Ch/i.test(d.label)) || cables[0];
     // Jeśli Discord nie ma jeszcze ustawionego wyjścia, a kabel jest – wybieramy go sami
     if (!discordId && cable && !s.outputDiscordId) discordId = cable.deviceId;
 
@@ -203,9 +211,9 @@ const Settings = {
   // Włącza/wyłącza przekazywanie zgodnie z ustawieniami i pokazuje ewentualny błąd
   async applyMic() {
     const s = this.settings;
-    // „CABLE Output” jako mikrofon = pętla: kabel słyszałby sam siebie i piszczał
+    // Kabel („CABLE Output”) jako mikrofon = pętla: kabel słyszałby sam siebie i piszczał
     const micLabel = this.el.micInput.selectedOptions[0] ? this.el.micInput.selectedOptions[0].text : '';
-    const loop = micLabel.includes('CABLE Output');
+    const loop = isCable(micLabel);
     let error = await MicPassthrough.apply({
       enabled: s.micPassthrough && !loop,
       inputId: this.el.micInput.value || 'default',
@@ -213,7 +221,7 @@ const Settings = {
       volume: s.micVolume
     });
     if (!error && s.micPassthrough && loop) {
-      error = '„CABLE Output” to nie Twój mikrofon, tylko wyjście kabla – wybierz prawdziwy mikrofon.';
+      error = 'Wybrany mikrofon to VB-Cable („CABLE Output”), a nie Twój prawdziwy mikrofon – wybierz inny z listy.';
     } else if (!error && s.micPassthrough && !AudioEngine.discordId) {
       error = 'Najpierw ustaw wyżej „Wyjście dla Discorda” (CABLE Input).';
     }
@@ -268,8 +276,8 @@ const Settings = {
       discordText.textContent = 'nie ustawiono';
       discordDot.className = 'dot off';
     } else {
-      discordText.textContent = discordLabel.includes('CABLE') ? 'VB-Cable' : this.shortName(discordLabel);
-      discordDot.className = discordLabel.includes('CABLE') ? 'dot ok' : 'dot warn';
+      discordText.textContent = isCable(discordLabel) ? 'VB-Cable' : this.shortName(discordLabel);
+      discordDot.className = isCable(discordLabel) ? 'dot ok' : 'dot warn';
     }
   },
 
@@ -279,9 +287,9 @@ const Settings = {
     let msg = '';
     if (discordId && labelOf(discordId) === labelOf(meId)) {
       msg = 'Oba wyjścia to to samo urządzenie – dźwięk zagra podwójnie, a Discord go nie dostanie.';
-    } else if (labelOf(meId).includes('CABLE Input')) {
+    } else if (isCable(labelOf(meId))) {
       msg = '„Wyjście dla mnie” to VB-Cable – nie usłyszysz dźwięków. Wybierz słuchawki lub głośniki.';
-    } else if (discordId && !labelOf(discordId).includes('CABLE')) {
+    } else if (discordId && !isCable(labelOf(discordId))) {
       msg = '„Wyjście dla Discorda” to nie VB-Cable – Discord prawdopodobnie tego nie usłyszy.';
     }
     this.el.warning.textContent = msg;

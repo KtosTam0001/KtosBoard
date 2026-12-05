@@ -280,6 +280,42 @@
     </div>
   </div>
 
+  <!-- Okno „Zrobiłeś/aś to!” po instalacji VB-Cable – obsługa w vbcable.js -->
+  <div id="vbcable-check-modal" class="modal hidden">
+    <div class="modal-box">
+      <div id="check-step-1">
+        <h2>Zrobiłeś/aś to! 🎉</h2>
+        <p>VB-Cable działa. Teraz kliknij przycisk poniżej. Jeśli słyszysz dźwięk, kliknij <b>„Gotowe”</b>, a jeśli nie słyszysz – kliknij <b>„Nie słychać”</b>.</p>
+        <div class="row">
+          <button id="check-play" class="btn primary">▶ Odtwórz dźwięk testowy</button>
+        </div>
+        <p class="hint">
+          Pamiętaj też o Discordzie: Ustawienia → Głos i wideo → Urządzenie wejściowe = <b>„CABLE Output”</b>.
+        </p>
+        <div class="row">
+          <button id="check-done" class="btn primary">Gotowe</button>
+          <button id="check-no-sound" class="btn">Nie słychać</button>
+        </div>
+      </div>
+
+      <div id="check-step-2" class="hidden">
+        <h2>Nic nie słychać?</h2>
+        <p>
+          Windows po instalacji VB-Cable mógł ustawić kabel jako domyślny głośnik.
+          Wejdź w <b>Ustawienia → System → Dźwięk</b> i w części „Wyjście” kliknij
+          <b>kropkę obok nazwy swojego głośnika</b> (albo słuchawek).
+        </p>
+        <div class="row">
+          <button id="check-open-sound" class="btn primary">Otwórz ustawienia dźwięku</button>
+          <button id="check-play-again" class="btn">▶ Odtwórz ponownie</button>
+        </div>
+        <div class="row">
+          <button id="check-done-2" class="btn">Gotowe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="audio.js"></script>
   <script src="mic.js"></script>
   <script src="shortcuts.js"></script>
