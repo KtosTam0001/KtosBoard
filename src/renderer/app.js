@@ -56,6 +56,9 @@ async function start() {
   // Najpierw ustawienia (wybór wyjść audio), potem biblioteka
   await Settings.init();
   await Library.init();
+  // Brak VB-Cable → okno z propozycją instalacji
+  VbCableSetup.init();
+  VbCableSetup.showAtStartIfNeeded();
 }
 
 start().catch((err) => {

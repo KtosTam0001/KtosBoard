@@ -11,6 +11,7 @@ const shortcuts = require('./shortcuts');
 const tray = require('./tray');
 const autostart = require('./autostart');
 const updater = require('./updater');
+const vbcable = require('./vbcable');
 
 // Identyfikator aplikacji w Windowsie (ten sam co appId w package.json) –
 // potrzebny, żeby powiadomienia i skróty w menu Start należały do KtosBoard
@@ -135,6 +136,11 @@ function setupIpc() {
   ipcMain.handle('library:import-paths', (event, paths) => {
     if (!Array.isArray(paths)) return { added: [], failed: [] };
     return library.importFiles(paths.filter((p) => typeof p === 'string' && p).slice(0, 200));
+  });
+
+  // Instalacja VB-Cable (pobranie z vb-audio.com i uruchomienie instalatora)
+  ipcMain.handle('vbcable:install', (event) => {
+    return vbcable.install((progress) => event.sender.send('vbcable:progress', progress));
   });
 
   // Wersja aplikacji (pokazywana w Ustawieniach)

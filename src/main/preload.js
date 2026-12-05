@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld('ktos', {
   onBrowserMessage: (fn) => ipcRenderer.on('browser:message', (e, data) => fn(data)),
   onBrowserError: (fn) => ipcRenderer.on('browser:error', (e, data) => fn(data)),
 
+  // Instalacja VB-Cable. Postęp: { step: 'download'|'extract'|'verify'|'run', percent }
+  installVbCable: () => ipcRenderer.invoke('vbcable:install'),
+  onVbCableProgress: (fn) => ipcRenderer.on('vbcable:progress', (e, data) => fn(data)),
+
   // Otwarcie strony w zwykłej przeglądarce (tylko z listy dozwolonych w main.js)
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url)
 });

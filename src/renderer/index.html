@@ -141,13 +141,17 @@
         <div id="vbcable-missing" class="notice warn hidden">
           <h3>Nie wykryto VB-Cable</h3>
           <p>Bez niego dźwięki usłyszysz tylko Ty. Żeby słyszeli je też znajomi na Discordzie:</p>
+          <div class="row">
+            <button id="vbcable-install-settings" class="btn primary">Zainstaluj VB-Cable automatycznie</button>
+          </div>
+          <p class="hint">Albo ręcznie:</p>
           <ol>
             <li>
               Pobierz darmowy sterownik VB-CABLE ze strony
               <button id="open-vbcable" class="link">vb-audio.com/Cable</button>.
             </li>
             <li>Rozpakuj archiwum, kliknij prawym na <b>VBCABLE_Setup_x64.exe</b> → <b>Uruchom jako administrator</b> → <b>Install Driver</b>.</li>
-            <li>Uruchom ponownie komputer, potem kliknij tu „Odśwież listę urządzeń”.</li>
+            <li>Jeśli kabel się nie pojawi, uruchom ponownie komputer, potem kliknij tu „Odśwież listę urządzeń”.</li>
             <li>W KtosBoard ustaw „Wyjście dla Discorda” na <b>CABLE Input</b>.</li>
             <li>W Discordzie: <b>Ustawienia → Głos i wideo → Urządzenie wejściowe</b> = <b>CABLE Output</b>.</li>
             <li>Twój prawdziwy głos też musi trafić do kabla – włącz niżej <b>„Przekazuj mój mikrofon do Discorda”</b>.</li>
@@ -254,10 +258,33 @@
   <div id="toasts"></div>
 
   <!-- Kolejność ma znaczenie: najpierw silnik audio, potem widoki, na końcu start aplikacji -->
+  <!-- Okno „Brak VB-Cable” – obsługa w vbcable.js -->
+  <div id="vbcable-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Brak VB-Cable</h2>
+      <p>
+        Żeby znajomi na Discordzie słyszeli dźwięki (i Twój głos), KtosBoard potrzebuje
+        darmowego sterownika <b>VB-Cable</b> od firmy VB-Audio.
+      </p>
+      <p class="hint">
+        KtosBoard pobierze go z oficjalnej strony vb-audio.com, sprawdzi podpis i uruchomi instalator.
+        Windows zapyta o zgodę administratora, a w oknie VB-Audio trzeba kliknąć <b>„Install Driver”</b>.
+        VB-Cable to donationware – jeśli Ci się przyda, możesz wesprzeć autorów na ich stronie.
+      </p>
+      <p id="vbcable-modal-progress" class="hint hidden"></p>
+      <div id="vbcable-modal-result" class="notice hidden"></div>
+      <div class="row">
+        <button id="vbcable-modal-install" class="btn primary">Zainstaluj VB-Cable</button>
+        <button id="vbcable-modal-skip" class="btn">Pomiń – używaj bez Discorda</button>
+      </div>
+    </div>
+  </div>
+
   <script src="audio.js"></script>
   <script src="mic.js"></script>
   <script src="shortcuts.js"></script>
   <script src="settings.js"></script>
+  <script src="vbcable.js"></script>
   <script src="library.js"></script>
   <script src="myinstants.js"></script>
   <script src="app.js"></script>

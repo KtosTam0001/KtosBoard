@@ -104,6 +104,7 @@ const Settings = {
     this.fillSelect(this.el.me, meId, false);
     this.fillSelect(this.el.discord, discordId, true);
 
+    this.hasCable = !!cable;
     this.el.vbOk.classList.toggle('hidden', !cable);
     this.el.vbMissing.classList.toggle('hidden', !!cable);
 
