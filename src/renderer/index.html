@@ -150,16 +150,41 @@
             <li>Uruchom ponownie komputer, potem kliknij tu „Odśwież listę urządzeń”.</li>
             <li>W KtosBoard ustaw „Wyjście dla Discorda” na <b>CABLE Input</b>.</li>
             <li>W Discordzie: <b>Ustawienia → Głos i wideo → Urządzenie wejściowe</b> = <b>CABLE Output</b>.</li>
-            <li>
-              Twój prawdziwy głos też musi trafić do kabla. Najprościej:
-              <b>Panel sterowania dźwięku</b> (Win+R → <code>mmsys.cpl</code>) → karta <b>Nagrywanie</b> →
-              Twój mikrofon → <b>Właściwości</b> → karta <b>Nasłuchiwanie</b> →
-              zaznacz <b>„Słuchaj tego urządzenia”</b> i wybierz <b>CABLE Input</b> → OK.
-              <br><span class="hint">Ta metoda może dodać małe opóźnienie głosu. Jeśli przeszkadza, użyj programu Voicemeeter (też od VB-Audio), który miesza mikrofon i dźwięki dokładniej.</span>
-            </li>
+            <li>Twój prawdziwy głos też musi trafić do kabla – włącz niżej <b>„Przekazuj mój mikrofon do Discorda”</b>.</li>
             <li>Wskazówka: jeśli Discord ucina dźwięki, wyłącz w nim redukcję szumów (Krisp) dla tego mikrofonu.</li>
           </ol>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Mikrofon do Discorda</h2>
+        <p class="hint">
+          Discord słucha „CABLE Output”, więc bez tego słyszy same dźwięki, a nie Twój głos.
+          Ta opcja przekazuje mikrofon na „Wyjście dla Discorda” razem z dźwiękami.
+        </p>
+        <label class="switch-row">
+          <input id="mic-enabled" type="checkbox">
+          <span>Przekazuj mój mikrofon do Discorda</span>
+        </label>
+
+        <div class="field">
+          <label for="mic-input">Mikrofon</label>
+          <select id="mic-input"></select>
+        </div>
+
+        <div class="field">
+          <label for="mic-volume">Głośność mikrofonu: <b id="mic-volume-value">100%</b></label>
+          <div class="row">
+            <input id="mic-volume" type="range" min="0" max="200" step="5" value="100">
+            <div class="mic-meter" title="Poziom głosu"><div id="mic-meter-bar"></div></div>
+          </div>
+        </div>
+
+        <div id="mic-error" class="notice warn hidden"></div>
+        <p class="hint">
+          Jeśli wcześniej włączyłeś w Windowsie „Słuchaj tego urządzenia” (mikrofon → CABLE Input),
+          wyłącz to – inaczej Twój głos trafi do Discorda podwójnie.
+        </p>
       </div>
 
       <div class="card">
@@ -230,6 +255,7 @@
 
   <!-- Kolejność ma znaczenie: najpierw silnik audio, potem widoki, na końcu start aplikacji -->
   <script src="audio.js"></script>
+  <script src="mic.js"></script>
   <script src="shortcuts.js"></script>
   <script src="settings.js"></script>
   <script src="library.js"></script>

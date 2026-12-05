@@ -18,6 +18,10 @@ const DEFAULT_DATA = {
     globalVolume: 0.8,         // głośność globalna 0..1
     monitor: true,             // „Odsłuch”: czy dźwięki grają też u mnie
     overlap: false,            // czy ten sam dźwięk może grać kilka razy naraz
+    micPassthrough: false,     // czy przekazywać mikrofon do wyjścia dla Discorda
+    micInputId: 'default',     // id mikrofonu
+    micInputLabel: '',         // nazwa mikrofonu (zapasowo, gdyby id się zmieniło)
+    micVolume: 1,              // głośność mikrofonu 0..2 (1 = bez zmian)
     stopAllShortcut: '',       // Etap 4
     autostart: false,          // uruchamianie z Windowsem
     trayHintShown: false       // czy pokazano już dymek „działa w tle”

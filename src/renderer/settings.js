@@ -11,8 +11,14 @@ const Settings = {
     discord: document.getElementById('output-discord'),
     warning: document.getElementById('output-warning'),
     vbOk: document.getElementById('vbcable-ok'),
-    vbMissing: document.getElementById('vbcable-missing')
+    vbMissing: document.getElementById('vbcable-missing'),
+    micEnabled: document.getElementById('mic-enabled'),
+    micInput: document.getElementById('mic-input'),
+    micVolume: document.getElementById('mic-volume'),
+    micVolumeValue: document.getElementById('mic-volume-value'),
+    micError: document.getElementById('mic-error')
   },
+  inputs: [],          // lista mikrofonów z systemu
 
   async init() {
     this.settings = await window.ktos.getSettings();
@@ -65,6 +71,8 @@ const Settings = {
     // Zmiana z menu ikony w zasobniku
     window.ktos.onAutostartChanged((enabled) => { autostartBox.checked = enabled; });
 
+    this.initMic();
+
     // Windows zgłasza podłączenie/odłączenie słuchawek – odświeżamy wtedy listę
     navigator.mediaDevices.addEventListener('devicechange', () => this.loadDevices());
 
@@ -75,8 +83,12 @@ const Settings = {
   async loadDevices() {
     const devices = await navigator.mediaDevices.enumerateDevices();
     this.outputs = devices.filter((d) => d.kind === 'audiooutput');
+    this.inputs = devices.filter((d) => d.kind === 'audioinput');
 
     const s = this.settings;
+    // Mikrofon: zapisany (po id albo nazwie), a jak go nie ma – domyślny Windowsa
+    const micId = this.findDevice(s.micInputId, s.micInputLabel, this.inputs) || 'default';
+    this.fillMicSelect(micId);
     // Szukamy zapisanego urządzenia po id, a jeśli id się zmieniło – po nazwie
     const meId = this.findDevice(s.outputMeId, s.outputMeLabel) || 'default';
     let discordId = this.findDevice(s.outputDiscordId, s.outputDiscordLabel) || '';
@@ -99,10 +111,10 @@ const Settings = {
   },
 
   // Zwraca id urządzenia, jeśli nadal istnieje (po id albo po nazwie)
-  findDevice(id, label) {
+  findDevice(id, label, list = this.outputs) {
     if (!id) return '';
-    if (this.outputs.some((d) => d.deviceId === id)) return id;
-    const byLabel = label && this.outputs.find((d) => d.label === label);
+    if (list.some((d) => d.deviceId === id)) return id;
+    const byLabel = label && list.find((d) => d.label === label);
     return byLabel ? byLabel.deviceId : '';
   },
 
@@ -135,6 +147,84 @@ const Settings = {
     AudioEngine.setOutputs(meId, discordId);
     this.checkWarnings(meId, discordId);
     this.updateHeaderStatus(labelOf(meId), labelOf(discordId));
+    await this.applyMic();
+  },
+
+  // ---- Mikrofon do Discorda ----
+  initMic() {
+    const s = this.settings;
+    this.el.micEnabled.checked = s.micPassthrough;
+    this.el.micVolume.value = Math.round(s.micVolume * 100);
+    this.el.micVolumeValue.textContent = this.el.micVolume.value + '%';
+
+    this.el.micEnabled.addEventListener('change', () => this.saveMic());
+    this.el.micInput.addEventListener('change', () => this.saveMic());
+    // Podczas przesuwania suwaka zmieniamy głośność od razu, a zapisujemy po puszczeniu
+    this.el.micVolume.addEventListener('input', () => {
+      this.el.micVolumeValue.textContent = this.el.micVolume.value + '%';
+      MicPassthrough.setVolume(this.el.micVolume.value / 100);
+    });
+    this.el.micVolume.addEventListener('change', () => this.saveMic());
+
+    // Pasek poziomu głosu – odświeżany przy każdej klatce obrazu
+    const bar = document.getElementById('mic-meter-bar');
+    const draw = () => {
+      bar.style.width = Math.round(MicPassthrough.level() * 100) + '%';
+      requestAnimationFrame(draw);
+    };
+    draw();
+  },
+
+  // Lista mikrofonów w <select>
+  fillMicSelect(selectedId) {
+    const select = this.el.micInput;
+    select.innerHTML = '';
+    for (const d of this.inputs) {
+      select.add(new Option(d.label || 'Mikrofon ' + d.deviceId.slice(0, 8), d.deviceId));
+    }
+    if (!this.inputs.length) select.add(new Option('— Nie wykryto mikrofonu —', 'default'));
+    select.value = selectedId;
+    if (!select.value && select.options.length) select.selectedIndex = 0;
+  },
+
+  async saveMic() {
+    const id = this.el.micInput.value || 'default';
+    const label = (this.inputs.find((d) => d.deviceId === id) || {}).label || '';
+    this.settings = await window.ktos.updateSettings({
+      micPassthrough: this.el.micEnabled.checked,
+      micInputId: id,
+      micInputLabel: label,
+      micVolume: this.el.micVolume.value / 100
+    });
+    await this.applyMic();
+  },
+
+  // Włącza/wyłącza przekazywanie zgodnie z ustawieniami i pokazuje ewentualny błąd
+  async applyMic() {
+    const s = this.settings;
+    // „CABLE Output” jako mikrofon = pętla: kabel słyszałby sam siebie i piszczał
+    const micLabel = this.el.micInput.selectedOptions[0] ? this.el.micInput.selectedOptions[0].text : '';
+    const loop = micLabel.includes('CABLE Output');
+    let error = await MicPassthrough.apply({
+      enabled: s.micPassthrough && !loop,
+      inputId: this.el.micInput.value || 'default',
+      outputId: AudioEngine.discordId,
+      volume: s.micVolume
+    });
+    if (!error && s.micPassthrough && loop) {
+      error = '„CABLE Output” to nie Twój mikrofon, tylko wyjście kabla – wybierz prawdziwy mikrofon.';
+    } else if (!error && s.micPassthrough && !AudioEngine.discordId) {
+      error = 'Najpierw ustaw wyżej „Wyjście dla Discorda” (CABLE Input).';
+    }
+    this.el.micError.textContent = error;
+    this.el.micError.classList.toggle('hidden', !error);
+
+    // Bez zgody na mikrofon Windows nie podaje nazw urządzeń. Po pierwszym
+    // udanym włączeniu odświeżamy listę raz, żeby pokazać prawdziwe nazwy.
+    if (MicPassthrough.isRunning() && !this.micLabelsLoaded && this.inputs.some((d) => !d.label)) {
+      this.micLabelsLoaded = true;
+      await this.loadDevices();
+    }
   },
 
   // Opis stanu aktualizacji w karcie „Aktualizacje”
