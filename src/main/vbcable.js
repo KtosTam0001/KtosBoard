@@ -6,7 +6,8 @@
 //   1. pobieramy oficjalne archiwum z download.vb-audio.com,
 //   2. rozpakowujemy je do folderu tymczasowego,
 //   3. sprawdzamy podpis cyfrowy instalatora (czy na pewno pochodzi od VB-Audio),
-//   4. uruchamiamy go w tle jako administrator – Windows pokaże tylko okno zgody (UAC).
+//   4. uruchamiamy go jako administrator – Windows pokaże okno zgody (UAC),
+//      a w oknie VB-Audio trzeba kliknąć „Install Driver”.
 
 const fs = require('fs');
 const path = require('path');
@@ -115,13 +116,10 @@ async function install(onStep) {
     onStep({ step: 'verify' });
     await checkSignature(exe);
 
-    // -Verb RunAs = „Uruchom jako administrator” (okno UAC), -Wait = czekamy na koniec.
-    // Opcje instalatora VB-Audio: -i = zainstaluj, -h = bez okna (w tle).
-    // Okna zgody Windowsa (UAC i ewentualnie „Zainstalować oprogramowanie urządzenia?”)
-    // nie da się pominąć – sterownik zawsze wymaga zgody użytkownika.
+    // -Verb RunAs = „Uruchom jako administrator” (okno UAC), -Wait = czekamy na zamknięcie
     onStep({ step: 'run' });
     try {
-      await powershell('Start-Process -FilePath $env:KTOS_EXE -ArgumentList \'-i\',\'-h\' -WorkingDirectory $env:KTOS_DIR -Verb RunAs -Wait',
+      await powershell('Start-Process -FilePath $env:KTOS_EXE -WorkingDirectory $env:KTOS_DIR -Verb RunAs -Wait',
         { KTOS_EXE: exe, KTOS_DIR: dir });
     } catch {
       // Najczęściej: ktoś kliknął „Nie” w oknie UAC

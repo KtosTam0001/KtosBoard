@@ -20,7 +20,7 @@ const VbCableSetup = {
       download: (p) => `Pobieram VB-Cable z vb-audio.com… ${p.percent || 0}%`,
       extract: () => 'Rozpakowuję…',
       verify: () => 'Sprawdzam podpis cyfrowy instalatora…',
-      run: () => 'Instaluję w tle… Kliknij „Tak” w oknie Windowsa. Jeśli Windows zapyta, czy zainstalować oprogramowanie urządzenia od VB-Audio, kliknij „Zainstaluj”.'
+      run: () => 'Zezwól na zmiany w oknie Windowsa, a potem w oknie VB-Audio kliknij „Install Driver”. Gdy instalacja się skończy, zamknij okno VB-Audio.'
     };
     window.ktos.onVbCableProgress((p) => {
       this.el.progress.textContent = steps[p.step] ? steps[p.step](p) : '';
@@ -80,7 +80,7 @@ const VbCableSetup = {
     } else {
       this.showResult('Instalator się zakończył, ale Windows jeszcze nie widzi kabla. ' +
         'Uruchom ponownie komputer – po restarcie KtosBoard sam go wykryje. ' +
-        '(Jeśli w oknie Windowsa kliknąłeś „Nie zainstaluj”, spróbuj jeszcze raz.)', 'warn');
+        '(Jeśli w oknie VB-Audio nie kliknąłeś „Install Driver”, spróbuj jeszcze raz.)', 'warn');
       this.el.install.disabled = false;
       this.el.install.textContent = 'Spróbuj ponownie';
     }
