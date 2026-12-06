@@ -9,12 +9,20 @@ let onTrigger = () => {};   // co zrobić po naciśnięciu skrótu (ustawia main
 let failed = [];            // skróty, których nie udało się zarejestrować przy starcie
 let suspended = false;      // wstrzymane na czas wpisywania nowego skrótu
 
+// Skróty zapisane w ustawieniach (a nie przy dźwiękach): typ → klucz ustawień i nazwa
+const SETTING_SHORTCUTS = {
+  stopAll: { key: 'stopAllShortcut', label: '„Zatrzymaj wszystko”' },
+  micToggle: { key: 'micToggleShortcut', label: '„Wycisz / włącz mikrofon”' }
+};
+
 // Lista wszystkich przypisanych skrótów: [{ accel, target, label }]
-// target = { type: 'sound', id } albo { type: 'stopAll' }
+// target = { type: 'sound', id }, { type: 'stopAll' } albo { type: 'micToggle' }
 function allAssignments() {
   const list = [];
-  const stopAll = store.getSettings().stopAllShortcut;
-  if (stopAll) list.push({ accel: stopAll, target: { type: 'stopAll' }, label: '„Zatrzymaj wszystko”' });
+  const settings = store.getSettings();
+  for (const [type, info] of Object.entries(SETTING_SHORTCUTS)) {
+    if (settings[info.key]) list.push({ accel: settings[info.key], target: { type }, label: info.label });
+  }
   for (const s of store.getSounds()) {
     if (s.shortcut) list.push({ accel: s.shortcut, target: { type: 'sound', id: s.id }, label: `„${s.name}”` });
   }
@@ -56,10 +64,12 @@ function assign(target, accel) {
   accel = String(accel || '').trim();
   // Koniec wpisywania – włączamy z powrotem pozostałe skróty, zanim sprawdzimy nowy
   if (suspended) resume();
-  const current = target.type === 'stopAll'
-    ? store.getSettings().stopAllShortcut
-    : (store.getSound(target.id) || {}).shortcut;
+  const setting = SETTING_SHORTCUTS[target.type];
+  if (!setting && target.type !== 'sound') return { error: 'Nieznany rodzaj skrótu.' };
   if (target.type === 'sound' && !store.getSound(target.id)) return { error: 'Nie ma takiego dźwięku.' };
+  const current = setting
+    ? store.getSettings()[setting.key]
+    : store.getSound(target.id).shortcut;
 
   // 1. Konflikt w KtosBoard: ten sam skrót ma już inny dźwięk
   if (accel) {
@@ -80,7 +90,7 @@ function assign(target, accel) {
   }
 
   // 4. Zapis
-  if (target.type === 'stopAll') store.updateSettings({ stopAllShortcut: accel });
+  if (setting) store.updateSettings({ [setting.key]: accel });
   else store.updateSound(target.id, { shortcut: accel });
   failed = failed.filter((f) => !sameTarget(f.target, target));
   return { ok: true };

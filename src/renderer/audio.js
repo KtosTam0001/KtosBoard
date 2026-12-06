@@ -9,6 +9,8 @@ const AudioEngine = {
   monitor: true,          // „Odsłuch”: false = dźwięki słyszy tylko Discord
   overlap: false,         // true = ten sam dźwięk może grać kilka razy naraz
   maxPlayers: 32,         // bezpiecznik: tyle odtwarzaczy naraz, więcej nie
+  limiter: true,          // ogranicznik głośności na wyjściu dla Discorda
+  discordBus: null,       // { ctx, input, sinkId } – Web Audio z ogranicznikiem (patrz getDiscordBus)
   playing: new Set(),     // wszystkie aktualnie grające elementy <audio>
 
   // Funkcje, które interfejs może podpiąć:
@@ -70,15 +72,64 @@ const AudioEngine = {
 
   // Usunięcie odtwarzacza z listy grających
   forget(player) {
+    this.release(player);
     if (this.playing.delete(player)) this.changed();
   },
 
+  // Zatrzymanie odtwarzacza i odpięcie go od ogranicznika (inaczej zostawałby w pamięci)
+  release(player) {
+    player.pause();
+    if (player.busSource) {
+      player.busSource.disconnect();
+      player.busSource = null;
+    }
+  },
+
+  // Ogranicznik głośności dla Discorda.
+  // Dźwięki z myinstants bywają bardzo głośne (tzw. „earrape”). Ogranicznik (kompresor
+  // z dużym „ratio”) przycisza tylko to, co przekracza próg – zwykłe dźwięki gra bez zmian.
+  // Działa na Web Audio: <audio> → ogranicznik → AudioContext grający na kablu.
+  getDiscordBus() {
+    if (this.discordBus && this.discordBus.sinkId === this.discordId) return this.discordBus;
+    if (this.discordBus) this.discordBus.ctx.close().catch(() => {});
+
+    const ctx = new AudioContext({ latencyHint: 'interactive', sinkId: this.discordId });
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;   // dB – od tej głośności zaczyna przyciszać
+    limiter.knee.value = 0;          // twardo, bez „miękkiego” przejścia
+    limiter.ratio.value = 20;        // 20:1 – prawie ściana, głośniej już się nie da
+    limiter.attack.value = 0.002;    // reaguje w 2 ms
+    limiter.release.value = 0.2;     // puszcza po 200 ms
+    // Kompresor w Chromium sam dokłada stałe podgłośnienie („makeup gain”) – przy tych
+    // ustawieniach ok. 1,93× (zmierzone). Odejmujemy je, żeby ciche i zwykłe dźwięki
+    // grały na Discordzie tak samo jak bez ogranicznika, a przyciszane były tylko głośne.
+    const undoMakeup = ctx.createGain();
+    undoMakeup.gain.value = 1 / 1.927;
+    limiter.connect(undoMakeup);
+    undoMakeup.connect(ctx.destination);
+    this.discordBus = { ctx, input: limiter, sinkId: this.discordId };
+    return this.discordBus;
+  },
+
   // Przygotowanie jednego odtwarzacza na danym urządzeniu
-  async createPlayer(url, deviceId, soundVolume, soundId) {
-    const player = new Audio(url);
+  // viaLimiter = true → gramy przez ogranicznik (tylko wyjście dla Discorda)
+  async createPlayer(url, deviceId, soundVolume, soundId, viaLimiter = false) {
+    const player = new Audio();
     player.soundId = soundId;
     player.soundVolume = soundVolume;
     this.applyVolume(player);
+    if (viaLimiter) {
+      // 'anonymous' + zgoda CORS z main.js – bez tego Web Audio dostałby samą ciszę
+      player.crossOrigin = 'anonymous';
+      player.src = url;
+      const bus = this.getDiscordBus();
+      player.busSource = bus.ctx.createMediaElementSource(player);
+      player.busSource.connect(bus.input);
+      await bus.ctx.resume();
+      player.addEventListener('ended', () => this.forget(player));
+      return player;
+    }
+    player.src = url;
     // 'default' oznacza domyślne urządzenie Windowsa – wtedy nie trzeba setSinkId
     if (deviceId && deviceId !== 'default') {
       await player.setSinkId(deviceId);
@@ -91,7 +142,7 @@ const AudioEngine = {
   stopSound(soundId) {
     for (const p of this.playing) {
       if (p.soundId === soundId) {
-        p.pause();
+        this.release(p);
         this.playing.delete(p);
       }
     }
@@ -121,7 +172,7 @@ const AudioEngine = {
       return [new Error('Odsłuch jest wyłączony, a wyjście dla Discorda nie jest ustawione – nikt by tego nie usłyszał.')];
     }
     if ((targets === 'both' || targets === 'discord') && this.discordId) {
-      jobs.push(this.createPlayer(url, this.discordId, soundVolume, soundId));
+      jobs.push(this.createPlayer(url, this.discordId, soundVolume, soundId, this.limiter));
     }
 
     // Najpierw przygotowujemy oba odtwarzacze, potem startujemy je razem,
@@ -140,7 +191,7 @@ const AudioEngine = {
     if (!this.overlap || soundId === 'test') {
       for (const p of this.playing) {
         if (p.soundId === soundId) {
-          p.pause();
+          this.release(p);
           this.playing.delete(p);
         }
       }
@@ -166,7 +217,7 @@ const AudioEngine = {
 
   // „Zatrzymaj wszystko”
   stopAll() {
-    for (const p of this.playing) p.pause();
+    for (const p of this.playing) this.release(p);
     this.playing.clear();
     this.changed();
   }

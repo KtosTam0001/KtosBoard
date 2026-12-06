@@ -71,6 +71,7 @@ input, select, textarea, code { user-select: text; }
   background: none; border: none; padding: 0; cursor: pointer;
   font-family: inherit;
 }
+.output-status.mic-status { margin-left: 6px; }   /* tuż obok kapsułek wyjść */
 .status-pill {
   display: flex; align-items: center; gap: 6px;
   max-width: 230px;
@@ -357,6 +358,8 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 }
 .modal-box h2 { margin-top: 0; }
+
+.field-title { margin: 6px 0 0; font-size: 14px; }
 
 /* Pasek poziomu mikrofonu */
 #mic-volume { width: 220px; }

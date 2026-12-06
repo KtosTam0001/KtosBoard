@@ -104,6 +104,7 @@ const Library = {
     window.ktos.onShortcut((target) => {
       if (target.type === 'stopAll') AudioEngine.stopAll();
       if (target.type === 'sound') this.playById(target.id);
+      if (target.type === 'micToggle') Settings.toggleMicMute();
     });
 
     // Reakcje silnika audio
@@ -164,6 +165,11 @@ const Library = {
   },
 
   async play(sound) {
+    // Tryb „naciśnij ponownie = stop”: dźwięk już gra → zatrzymujemy go zamiast grać
+    if (Settings.settings.pressAgainStops && AudioEngine.playingIds().has(sound.id)) {
+      AudioEngine.stopSound(sound.id);
+      return;
+    }
     const errors = await AudioEngine.play(this.soundUrl(sound), sound.volume, 'both', sound.id);
     if (errors.length) {
       const msg = errors[0] && errors[0].message;

@@ -10,8 +10,9 @@ const MicPassthrough = {
   ctx: null,         // AudioContext grający na wyjściu dla Discorda
   gain: null,        // węzeł głośności
   analyser: null,    // do paska poziomu głośności
-  current: null,     // { inputId, outputId } – co teraz działa
+  current: null,     // opis tego, co teraz działa (mikrofon, wyjście, filtry)
   volume: 1,
+  muted: false,      // wyciszony skrótem – strumień działa dalej, tylko głośność = 0
   queue: Promise.resolve(),   // kolejka zmian, żeby szybkie kliknięcia się nie mieszały
 
   // Ustawia stan: włączone/wyłączone, który mikrofon, które wyjście.
@@ -21,20 +22,22 @@ const MicPassthrough = {
     return this.queue;
   },
 
-  async applyNow({ enabled, inputId, outputId, volume }) {
+  async applyNow({ enabled, inputId, outputId, volume, noiseSuppression, echoCancellation }) {
     this.setVolume(volume);
     if (!enabled || !outputId) {
       await this.stop();
       return '';
     }
     // Nic się nie zmieniło – nie restartujemy (restart = krótka przerwa w głosie)
-    if (this.current && this.current.inputId === inputId && this.current.outputId === outputId) {
-      return '';
-    }
+    const key = JSON.stringify([inputId, outputId, !!noiseSuppression, !!echoCancellation]);
+    if (this.current === key) return '';
     await this.stop();
 
-    // Wyłączamy obróbkę przeglądarki – Discord i tak robi własną (redukcja szumów, echo)
-    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    // Usuwanie szumu i echa robi wbudowany w Chromium moduł z WebRTC (ten sam co w Google Meet).
+    // Robimy to tutaj, na samym mikrofonie – a nie w Discordzie, bo tam filtr
+    // „wycinałby” też dźwięki z soundboardu (dla niego to też „szum”).
+    // Automatyczne wzmocnienie wyłączamy – głośność ustawia suwak.
+    const audio = { noiseSuppression: !!noiseSuppression, echoCancellation: !!echoCancellation, autoGainControl: false };
     if (inputId && inputId !== 'default') audio.deviceId = { exact: inputId };
     this.stream = await navigator.mediaDevices.getUserMedia({ audio });
 
@@ -42,7 +45,7 @@ const MicPassthrough = {
     this.ctx = new AudioContext({ latencyHint: 'interactive', sinkId: outputId });
     const source = this.ctx.createMediaStreamSource(this.stream);
     this.gain = this.ctx.createGain();
-    this.gain.gain.value = this.volume;
+    this.gain.gain.value = this.muted ? 0 : this.volume;
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;
     source.connect(this.gain);
@@ -50,7 +53,7 @@ const MicPassthrough = {
     this.gain.connect(this.ctx.destination);
     await this.ctx.resume();
 
-    this.current = { inputId, outputId };
+    this.current = key;
     return '';
   },
 
@@ -66,7 +69,13 @@ const MicPassthrough = {
 
   setVolume(value) {
     this.volume = Number.isFinite(value) ? value : 1;
-    if (this.gain) this.gain.gain.value = this.volume;
+    if (this.gain) this.gain.gain.value = this.muted ? 0 : this.volume;
+  },
+
+  // Wyciszenie działa natychmiast (bez ponownego otwierania mikrofonu)
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.gain) this.gain.gain.value = muted ? 0 : this.volume;
   },
 
   isRunning() {

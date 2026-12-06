@@ -45,12 +45,29 @@ const Settings = {
     });
 
     // Nakładanie tego samego dźwięku
-    const overlapBox = document.getElementById('overlap');
-    overlapBox.checked = this.settings.overlap;
-    AudioEngine.overlap = this.settings.overlap;
-    overlapBox.addEventListener('change', async () => {
-      AudioEngine.overlap = overlapBox.checked;
-      this.settings = await window.ktos.updateSettings({ overlap: overlapBox.checked });
+    // Co robi ponowne naciśnięcie grającego dźwięku. Zapisujemy to w dwóch polach:
+    // overlap (nakładanie) i pressAgainStops (zatrzymanie) – „od początku” = oba false.
+    const s = this.settings;
+    const mode = s.pressAgainStops ? 'stop' : s.overlap ? 'overlap' : 'restart';
+    AudioEngine.overlap = s.overlap && !s.pressAgainStops;
+    for (const radio of document.querySelectorAll('input[name="repeat-mode"]')) {
+      radio.checked = radio.value === mode;
+      radio.addEventListener('change', async () => {
+        AudioEngine.overlap = radio.value === 'overlap';
+        this.settings = await window.ktos.updateSettings({
+          overlap: radio.value === 'overlap',
+          pressAgainStops: radio.value === 'stop'
+        });
+      });
+    }
+
+    // Ogranicznik głośności dla Discorda
+    const limiterBox = document.getElementById('discord-limiter');
+    limiterBox.checked = s.discordLimiter;
+    AudioEngine.limiter = s.discordLimiter;
+    limiterBox.addEventListener('change', async () => {
+      AudioEngine.limiter = limiterBox.checked;
+      this.settings = await window.ktos.updateSettings({ discordLimiter: limiterBox.checked });
     });
 
     // O aplikacji
@@ -94,7 +111,15 @@ const Settings = {
 
     const s = this.settings;
     // Mikrofon: zapisany (po id albo nazwie), a jak go nie ma – domyślny Windowsa
-    const micId = this.findDevice(s.micInputId, s.micInputLabel, this.inputs) || 'default';
+    let micId = this.findDevice(s.micInputId, s.micInputLabel, this.inputs) || 'default';
+    // Po instalacji VB-Cable Windows często ustawia „CABLE Output” jako domyślny mikrofon.
+    // Wtedy zamiast „domyślnego” bierzemy pierwszy prawdziwy mikrofon z listy.
+    const labelOfMic = (id) => (this.inputs.find((d) => d.deviceId === id) || {}).label || '';
+    if (micId === 'default' && isCable(labelOfMic('default'))) {
+      const real = this.inputs.find((d) => !isCable(d.label) &&
+        d.deviceId !== 'default' && d.deviceId !== 'communications');
+      if (real) micId = real.deviceId;
+    }
     this.fillMicSelect(micId);
     // Szukamy zapisanego urządzenia po id, a jeśli id się zmieniło – po nazwie
     const meId = this.findDevice(s.outputMeId, s.outputMeLabel) || 'default';
@@ -175,6 +200,19 @@ const Settings = {
     });
     this.el.micVolume.addEventListener('change', () => this.saveMic());
 
+    // Usuwanie szumu i echa
+    const noise = document.getElementById('mic-noise');
+    const echo = document.getElementById('mic-echo');
+    noise.checked = s.micNoiseSuppression;
+    echo.checked = s.micEchoCancellation;
+    noise.addEventListener('change', () => this.saveMic());
+    echo.addEventListener('change', () => this.saveMic());
+
+    // Skrót „wycisz / włącz mikrofon” i kapsułka w nagłówku (kliknięcie też przełącza)
+    const field = ShortcutField.create(s.micToggleShortcut, { type: 'micToggle' }, null, '⌨ Ustaw skrót');
+    document.getElementById('mic-shortcut-slot').replaceWith(field);
+    document.getElementById('mic-status').addEventListener('click', () => this.toggleMicMute());
+
     // Pasek poziomu głosu – odświeżany przy każdej klatce obrazu
     const bar = document.getElementById('mic-meter-bar');
     const draw = () => {
@@ -203,9 +241,38 @@ const Settings = {
       micPassthrough: this.el.micEnabled.checked,
       micInputId: id,
       micInputLabel: label,
-      micVolume: this.el.micVolume.value / 100
+      micVolume: this.el.micVolume.value / 100,
+      micNoiseSuppression: document.getElementById('mic-noise').checked,
+      micEchoCancellation: document.getElementById('mic-echo').checked
     });
     await this.applyMic();
+  },
+
+  // Wyciszenie / włączenie mikrofonu (skrót, kliknięcie w nagłówku)
+  toggleMicMute() {
+    if (!MicPassthrough.isRunning()) {
+      showToast('Przekazywanie mikrofonu jest wyłączone – włącz je w Ustawieniach → „Mikrofon do Discorda”.', 'info');
+      return;
+    }
+    MicPassthrough.setMuted(!MicPassthrough.muted);
+    this.updateMicStatus();
+    showToast(MicPassthrough.muted ? 'Mikrofon wyciszony – Discord nie słyszy Twojego głosu.' : 'Mikrofon włączony.', 'info');
+  },
+
+  // Kapsułka „Mikrofon” w nagłówku: zielona = działa, czerwona = wyciszony, szara = wyłączony
+  updateMicStatus() {
+    const text = document.getElementById('mic-status-text');
+    const dot = document.getElementById('mic-status-dot');
+    if (!MicPassthrough.isRunning()) {
+      text.textContent = 'wyłączony';
+      dot.className = 'dot';
+    } else if (MicPassthrough.muted) {
+      text.textContent = 'wyciszony';
+      dot.className = 'dot off';
+    } else {
+      text.textContent = 'włączony';
+      dot.className = 'dot ok';
+    }
   },
 
   // Włącza/wyłącza przekazywanie zgodnie z ustawieniami i pokazuje ewentualny błąd
@@ -218,8 +285,11 @@ const Settings = {
       enabled: s.micPassthrough && !loop,
       inputId: this.el.micInput.value || 'default',
       outputId: AudioEngine.discordId,
-      volume: s.micVolume
+      volume: s.micVolume,
+      noiseSuppression: s.micNoiseSuppression,
+      echoCancellation: s.micEchoCancellation
     });
+    this.updateMicStatus();
     if (!error && s.micPassthrough && loop) {
       error = 'Wybrany mikrofon to VB-Cable („CABLE Output”), a nie Twój prawdziwy mikrofon – wybierz inny z listy.';
     } else if (!error && s.micPassthrough && !AudioEngine.discordId) {

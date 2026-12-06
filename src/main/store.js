@@ -18,10 +18,15 @@ const DEFAULT_DATA = {
     globalVolume: 0.8,         // głośność globalna 0..1
     monitor: true,             // „Odsłuch”: czy dźwięki grają też u mnie
     overlap: false,            // czy ten sam dźwięk może grać kilka razy naraz
-    micPassthrough: false,     // czy przekazywać mikrofon do wyjścia dla Discorda
+    micPassthrough: true,      // czy przekazywać mikrofon do wyjścia dla Discorda
     micInputId: 'default',     // id mikrofonu
     micInputLabel: '',         // nazwa mikrofonu (zapasowo, gdyby id się zmieniło)
     micVolume: 1,              // głośność mikrofonu 0..2 (1 = bez zmian)
+    micNoiseSuppression: true, // usuwanie szumu z mikrofonu
+    micEchoCancellation: true, // usuwanie echa z mikrofonu
+    micToggleShortcut: '',     // globalny skrót: wycisz / włącz mikrofon
+    pressAgainStops: false,    // ponowne naciśnięcie grającego dźwięku = stop
+    discordLimiter: true,      // ogranicznik głośności dźwięków wysyłanych do Discorda
     vbcableSkip: false,        // „Pomiń” w oknie instalacji VB-Cable – nie pytaj przy starcie
     vbcableAwaitingRestart: false, // VB-Cable zainstalowany, ale Windows zobaczy go po restarcie
     stopAllShortcut: '',       // Etap 4
@@ -62,6 +67,11 @@ function load() {
       ...loaded,
       settings: { ...DEFAULT_DATA.settings, ...(loaded.settings || {}) }
     };
+    // Jednorazowo przy aktualizacji ze starszej wersji: przekazywanie mikrofonu jest
+    // teraz domyślnie włączone. Pliku bez pola „micNoiseSuppression” (nowe w tej wersji)
+    // nikt jeszcze nie zapisał nowym KtosBoardem – tam mikrofon włączamy.
+    const old = loaded.settings || {};
+    if (!('micNoiseSuppression' in old)) data.settings.micPassthrough = true;
   } catch (err) {
     // Plik uszkodzony – robimy kopię zapasową i zaczynamy od zera zamiast crashować
     const backup = dataFile + '.broken-' + Date.now();

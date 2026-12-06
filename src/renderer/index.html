@@ -26,6 +26,10 @@
       <span class="status-pill"><span id="status-me-dot" class="dot"></span>Ja: <b id="status-me">…</b></span>
       <span class="status-pill"><span id="status-discord-dot" class="dot"></span>Discord: <b id="status-discord">…</b></span>
     </button>
+    <!-- Kliknięcie wycisza / włącza mikrofon -->
+    <button id="mic-status" class="output-status mic-status" title="Mikrofon do Discorda – kliknij, żeby wyciszyć / włączyć">
+      <span class="status-pill"><span id="mic-status-dot" class="dot"></span>Mikrofon: <b id="mic-status-text">wyłączony</b></span>
+    </button>
   </header>
 
   <main>
@@ -184,6 +188,27 @@
           </div>
         </div>
 
+        <label class="switch-row">
+          <input id="mic-noise" type="checkbox">
+          <span>Usuwaj szum (wentylator, klawiatura, szum tła)</span>
+        </label>
+        <label class="switch-row">
+          <input id="mic-echo" type="checkbox">
+          <span>
+            Usuwaj echo
+            <span class="hint block">Przydaje się, gdy grasz na głośnikach zamiast słuchawek.</span>
+          </span>
+        </label>
+        <p class="hint">
+          W Discordzie <b>wyłącz</b> jego własną redukcję szumów (Krisp) i usuwanie echa –
+          KtosBoard robi to już na samym mikrofonie, a filtr Discorda ucinałby też dźwięki z soundboardu.
+        </p>
+
+        <div class="field">
+          <label>Skrót: wycisz / włącz mikrofon (działa wszędzie, także w grze)</label>
+          <span id="mic-shortcut-slot"></span>
+        </div>
+
         <div id="mic-error" class="notice warn hidden"></div>
         <p class="hint">
           Jeśli wcześniej włączyłeś w Windowsie „Słuchaj tego urządzenia” (mikrofon → CABLE Input),
@@ -193,12 +218,28 @@
 
       <div class="card">
         <h2>Odtwarzanie</h2>
+        <p class="field-title">Gdy naciśniesz dźwięk, który już gra:</p>
         <label class="switch-row">
-          <input id="overlap" type="checkbox">
+          <input type="radio" name="repeat-mode" value="restart">
+          <span>Zacznij od początku</span>
+        </label>
+        <label class="switch-row">
+          <input type="radio" name="repeat-mode" value="overlap">
+          <span>Zagraj jeszcze raz, na wierzchu poprzedniego (nakładanie)</span>
+        </label>
+        <label class="switch-row">
+          <input type="radio" name="repeat-mode" value="stop">
           <span>
-            Pozwól nakładać ten sam dźwięk
-            <span class="hint block">Włączone: każde naciśnięcie gra dźwięk jeszcze raz, na wierzchu poprzedniego.
-            Wyłączone: ponowne naciśnięcie zaczyna dźwięk od początku.</span>
+            Zatrzymaj go
+            <span class="hint block">Wygodne przy dłuższych dźwiękach – ten sam skrót włącza i wyłącza.</span>
+          </span>
+        </label>
+
+        <label class="switch-row">
+          <input id="discord-limiter" type="checkbox">
+          <span>
+            Chroń uszy znajomych – ogranicznik głośności na Discordzie
+            <span class="hint block">Przycisza tylko dźwięki, które są za głośne. Ty słyszysz je bez zmian.</span>
           </span>
         </label>
         <p class="hint">

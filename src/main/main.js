@@ -29,7 +29,7 @@ app.on('second-instance', () => tray.showWindow());
 // Dzięki temu interfejs nie ma dostępu do całego dysku, tylko do folderu „sounds”.
 // Musi być zarejestrowany PRZED startem aplikacji.
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'ktos-sound', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }
+  { scheme: 'ktos-sound', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
 
 let mainWindow = null;
@@ -102,7 +102,7 @@ function setupIpc() {
     // Przyjmujemy tylko znane klucze, żeby interfejs nie wpisał śmieci do pliku.
     // Skrót „Zatrzymaj wszystko” zmienia się tylko przez shortcuts:assign (sprawdza konflikty).
     // Autostart zmienia się tylko przez autostart:set (musi też zmienić rejestr Windowsa).
-    const protectedKeys = ['stopAllShortcut', 'autostart', 'trayHintShown'];
+    const protectedKeys = ['stopAllShortcut', 'micToggleShortcut', 'autostart', 'trayHintShown'];
     const allowedKeys = Object.keys(store.getSettings()).filter((k) => !protectedKeys.includes(k));
     const clean = {};
     for (const key of Object.keys(changes || {})) {
@@ -183,12 +183,16 @@ function setupIpc() {
 
 // Obsługa adresów ktos-sound://sound/<plik> – zwraca plik z folderu „sounds”
 function setupSoundProtocol() {
-  protocol.handle('ktos-sound', (request) => {
+  protocol.handle('ktos-sound', async (request) => {
     const fileName = decodeURIComponent(new URL(request.url).pathname.slice(1));
     const fullPath = library.resolveSoundFile(fileName);
     if (!fullPath) return new Response('Nie znaleziono', { status: 404 });
     // Przekazujemy dalej nagłówki (np. Range), żeby odtwarzacz mógł przewijać plik
-    return net.fetch(pathToFileURL(fullPath).toString(), { headers: request.headers });
+    const res = await net.fetch(pathToFileURL(fullPath).toString(), { headers: request.headers });
+    // Zgoda CORS: bez niej Web Audio (ogranicznik głośności) dostałby z pliku samą ciszę
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', '*');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
   });
 }
 
