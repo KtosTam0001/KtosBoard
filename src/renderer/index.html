@@ -183,9 +183,13 @@
         <div class="field">
           <label for="mic-volume">Głośność mikrofonu: <b id="mic-volume-value">100%</b></label>
           <div class="row">
-            <input id="mic-volume" type="range" min="0" max="200" step="5" value="100">
+            <input id="mic-volume" type="range" min="0" max="100" step="0.5" value="25">
             <div class="mic-meter" title="Poziom głosu"><div id="mic-meter-bar"></div></div>
           </div>
+          <span class="hint block">
+            Powyżej 200% jakość celowo się psuje – im wyżej, tym bardziej (przester, „chrobot”, dźwięk jak przez telefon).
+            Do 10000% – ostrożnie z uszami znajomych 🙂
+          </span>
         </div>
 
         <label class="switch-row">

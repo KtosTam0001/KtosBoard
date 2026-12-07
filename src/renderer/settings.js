@@ -7,6 +7,23 @@ function isCable(label) {
   return /VB-Audio Virtual Cable|CABLE In|CABLE Out/i.test(label || '');
 }
 
+// Suwak głośności mikrofonu ma pozycje 0..100, ale pokazuje 0..10000%:
+//  – pierwsza połowa (0..50) to zwykłe 0..200% (po 4% na krok),
+//  – druga połowa (50..100) rośnie wykładniczo od 200% do 10000% („tryb zniszczenia”).
+function micSliderToPercent(pos) {
+  if (pos <= 50) return pos * 4;
+  return 200 * Math.pow(50, (pos - 50) / 50);
+}
+function micPercentToSlider(percent) {
+  if (percent <= 200) return percent / 4;
+  return 50 + 50 * Math.log(percent / 200) / Math.log(50);
+}
+// Napis obok suwaka, np. „150%” albo „🔥 3500%”
+function micPercentText(percent) {
+  const rounded = percent > 1000 ? Math.round(percent / 100) * 100 : Math.round(percent);
+  return (percent > 200 ? '🔥 ' : '') + rounded + '%';
+}
+
 const Settings = {
   settings: null,      // kopia ustawień z pliku JSON
   outputs: [],         // lista urządzeń wyjściowych z systemu
@@ -188,15 +205,16 @@ const Settings = {
   initMic() {
     const s = this.settings;
     this.el.micEnabled.checked = s.micPassthrough;
-    this.el.micVolume.value = Math.round(s.micVolume * 100);
-    this.el.micVolumeValue.textContent = this.el.micVolume.value + '%';
+    this.el.micVolume.value = micPercentToSlider(s.micVolume * 100);
+    this.el.micVolumeValue.textContent = micPercentText(s.micVolume * 100);
 
     this.el.micEnabled.addEventListener('change', () => this.saveMic());
     this.el.micInput.addEventListener('change', () => this.saveMic());
     // Podczas przesuwania suwaka zmieniamy głośność od razu, a zapisujemy po puszczeniu
     this.el.micVolume.addEventListener('input', () => {
-      this.el.micVolumeValue.textContent = this.el.micVolume.value + '%';
-      MicPassthrough.setVolume(this.el.micVolume.value / 100);
+      const percent = micSliderToPercent(Number(this.el.micVolume.value));
+      this.el.micVolumeValue.textContent = micPercentText(percent);
+      MicPassthrough.setVolume(percent / 100);
     });
     this.el.micVolume.addEventListener('change', () => this.saveMic());
 
@@ -241,7 +259,7 @@ const Settings = {
       micPassthrough: this.el.micEnabled.checked,
       micInputId: id,
       micInputLabel: label,
-      micVolume: this.el.micVolume.value / 100,
+      micVolume: micSliderToPercent(Number(this.el.micVolume.value)) / 100,
       micNoiseSuppression: document.getElementById('mic-noise').checked,
       micEchoCancellation: document.getElementById('mic-echo').checked
     });
