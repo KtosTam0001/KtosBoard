@@ -473,3 +473,126 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
 .hidden { display: none !important; }
+
+/* ===== Animacja otwierania / zamykania okna (intro.js) ===== */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+}
+/* Fioletowa poświata za logo */
+.intro-glow {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #7c5cff55 0%, #7c5cff00 65%);
+  opacity: 0;
+}
+.intro-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;           /* zanim okno się pokaże – pusta zasłona */
+}
+.intro-icon { width: 96px; height: 96px; filter: drop-shadow(0 8px 24px #7c5cff66); }
+.intro-title { font-size: 34px; font-weight: 800; letter-spacing: 0.04em; }
+.intro-title span { display: inline-block; }
+.intro-bars { display: flex; align-items: flex-end; gap: 5px; height: 36px; }
+.intro-bars span {
+  width: 7px;
+  height: 30%;
+  border-radius: 4px;
+  background: linear-gradient(var(--accent-2), var(--accent));
+}
+
+/* Stany: full = pełne intro, leave = zasłona znika, closing = zamykanie */
+.intro.full .intro-content,
+.intro.leave .intro-content,
+.intro.closing .intro-content { opacity: 1; }
+.intro.full .intro-glow,
+.intro.leave .intro-glow,
+.intro.closing .intro-glow { opacity: 1; }
+
+/* --- Pełne intro --- */
+.intro.full .intro-glow { animation: intro-glow 1.3s ease-out both; }
+.intro.full .intro-icon { animation: intro-pop 0.6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.intro.full .intro-title span { animation: intro-letter 0.45s cubic-bezier(.2, 1.5, .4, 1) both; }
+.intro.full .intro-bars { animation: intro-fade 0.3s 0.55s both; }
+
+/* Słupki „grają” jak korektor – każdy w innym tempie */
+.intro.full .intro-bars span,
+.intro.leave .intro-bars span { animation: intro-eq 0.5s ease-in-out infinite alternate; }
+.intro-bars span:nth-child(1) { animation-duration: 0.45s !important; }
+.intro-bars span:nth-child(2) { animation-duration: 0.62s !important; animation-delay: -0.2s !important; }
+.intro-bars span:nth-child(3) { animation-duration: 0.38s !important; animation-delay: -0.1s !important; }
+.intro-bars span:nth-child(4) { animation-duration: 0.55s !important; animation-delay: -0.3s !important; }
+.intro-bars span:nth-child(5) { animation-duration: 0.41s !important; animation-delay: -0.15s !important; }
+.intro-bars span:nth-child(6) { animation-duration: 0.66s !important; animation-delay: -0.25s !important; }
+.intro-bars span:nth-child(7) { animation-duration: 0.48s !important; animation-delay: -0.05s !important; }
+
+/* --- Zasłona znika: logo się przybliża i rozmywa --- */
+.intro.leave { animation: intro-out 0.42s ease-in both; pointer-events: none; }
+.intro.leave .intro-content { animation: intro-zoom-out 0.42s ease-in both; }
+
+/* --- Zamykanie: zasłona wraca, logo się zbliża, słupki opadają --- */
+.intro.closing { animation: intro-in 0.2s ease-out both; }
+.intro.closing .intro-content { animation: intro-zoom-in 0.35s ease-out both; }
+.intro.closing .intro-bars span { animation: intro-bars-down 0.3s ease-in both !important; }
+
+/* Aplikacja „wjeżdża” po zniknięciu zasłony */
+body.app-enter .topbar,
+body.app-enter main { animation: app-enter 0.45s ease-out both; }
+
+@keyframes intro-glow {
+  0%   { transform: scale(0.4); opacity: 0; }
+  50%  { opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0.8; }
+}
+@keyframes intro-pop {
+  0%   { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes intro-letter {
+  0%   { transform: translateY(18px) scale(0.6); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes intro-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-eq {
+  from { height: 15%; }
+  to   { height: 100%; }
+}
+@keyframes intro-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes intro-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-zoom-out {
+  from { transform: scale(1); filter: blur(0); }
+  to   { transform: scale(1.25); filter: blur(6px); }
+}
+@keyframes intro-zoom-in {
+  from { transform: scale(1.2); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes intro-bars-down {
+  from { height: 100%; }
+  to   { height: 10%; }
+}
+@keyframes app-enter {
+  from { transform: scale(0.97); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+
+/* Gdy w Windowsie wyłączono animacje – bez ruchu, tylko szybkie przejścia */
+@media (prefers-reduced-motion: reduce) {
+  .intro *, .intro, body.app-enter .topbar, body.app-enter main {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+  .intro-bars span, .intro-glow { animation: none !important; }
+}

@@ -12,12 +12,61 @@ let mainWindow = null;
 let isQuitting = false;     // true = naprawdę zamykamy, nie chowamy
 let onStopAll = () => {};
 
+// ===== Animacje otwierania i zamykania okna =====
+// Okno płynnie się pojawia / znika (przezroczystość), a interfejs w tym czasie
+// pokazuje animację z logo (intro.js). Przezroczystość obejmuje też widok myinstants.
+let fadeTimer = null;
+let closing = false;        // true = trwa animacja zamykania
+
+// Płynna zmiana przezroczystości okna od „from” do „to” w ciągu „ms” milisekund
+function fadeWindow(from, to, ms, done) {
+  clearInterval(fadeTimer);
+  const steps = 15;
+  let i = 0;
+  mainWindow.setOpacity(from);
+  fadeTimer = setInterval(() => {
+    i++;
+    mainWindow.setOpacity(from + (to - from) * (i / steps));
+    if (i >= steps) {
+      clearInterval(fadeTimer);
+      if (done) done();
+    }
+  }, ms / steps);
+}
+
+// Czy okno jest teraz widoczne na ekranie
+function isOnScreen() {
+  return mainWindow.isVisible() && !mainWindow.isMinimized();
+}
+
+// Animacja zamykania, a potem „after” (schowanie okna albo wyjście)
+function animateOut(after) {
+  if (closing) return;
+  closing = true;
+  mainWindow.webContents.send('window:closing');
+  // Najpierw chwila na animację logo, potem okno znika
+  setTimeout(() => {
+    if (!closing) return;   // ktoś w międzyczasie otworzył okno z powrotem
+    fadeWindow(1, 0, 220, () => {
+      closing = false;
+      after();
+    });
+  }, 230);
+}
+
 // Pokazanie okna (np. po kliknięciu ikony)
 function showWindow() {
   if (!mainWindow) return;
+  const wasOnScreen = isOnScreen() && !closing;
+  closing = false;
   if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!wasOnScreen) mainWindow.setOpacity(0);
   mainWindow.show();
   mainWindow.focus();
+  if (!wasOnScreen) {
+    mainWindow.webContents.send('window:opening');
+    fadeWindow(0, 1, 200);
+  }
 }
 
 // Menu budujemy od nowa, żeby „ptaszek” autostartu był aktualny
@@ -48,8 +97,13 @@ function refreshMenu() {
 
 // Pełne wyjście z aplikacji
 function quit() {
-  isQuitting = true;
-  app.quit();
+  const exit = () => {
+    isQuitting = true;
+    app.quit();
+  };
+  // Okno widać – najpierw animacja pożegnania; schowane – wychodzimy od razu
+  if (mainWindow && isOnScreen()) animateOut(exit);
+  else exit();
 }
 
 function create(win, stopAllHandler) {
@@ -67,7 +121,10 @@ function create(win, stopAllHandler) {
   mainWindow.on('close', (event) => {
     if (isQuitting) return;
     event.preventDefault();
-    mainWindow.hide();
+    animateOut(() => {
+      mainWindow.hide();
+      mainWindow.setOpacity(1);
+    });
 
     // Za pierwszym razem podpowiadamy, gdzie się schowała aplikacja
     if (!store.getSettings().trayHintShown) {

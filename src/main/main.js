@@ -72,7 +72,7 @@ function createMainWindow() {
 
   // Przy autostarcie z Windowsem okno zostaje schowane w zasobniku
   mainWindow.once('ready-to-show', () => {
-    if (!autostart.startedHidden()) mainWindow.show();
+    if (!autostart.startedHidden()) tray.showWindow();   // z animacją otwierania
   });
 
   // Ikona w zasobniku; „Zatrzymaj wszystko” z menu działa jak skrót

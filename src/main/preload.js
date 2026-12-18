@@ -56,6 +56,10 @@ contextBridge.exposeInMainWorld('ktos', {
   installVbCable: () => ipcRenderer.invoke('vbcable:install'),
   onVbCableProgress: (fn) => ipcRenderer.on('vbcable:progress', (e, data) => fn(data)),
 
+  // Animacje okna: proces główny mówi, kiedy okno się otwiera / zamyka
+  onWindowOpening: (fn) => ipcRenderer.on('window:opening', () => fn()),
+  onWindowClosing: (fn) => ipcRenderer.on('window:closing', () => fn()),
+
   // Otwarcie strony w zwykłej przeglądarce (tylko z listy dozwolonych w main.js)
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url)
 });
